@@ -87,10 +87,37 @@ footer{display:flex;flex-wrap:wrap;gap:6px 28px;justify-content:space-between;ma
  .acc .btn{width:100%}.ad,.pasos,.grid,#noes .in,.precios,#dudas .in{grid-template-columns:1fr}
  .ad,.pasos,.grid{margin-top:46px}.precios{margin-top:54px;gap:34px}summary{font-size:18px}footer{margin-top:80px;font-size:14px}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* VSL */
+#vsl{padding-top:100px;padding-bottom:clamp(70px,8vw,110px);text-align:center}
+#vsl .in{width:100%}#vsl h1{margin:0 auto;max-width:12em;font-size:clamp(40px,4.2vw,64px);padding-bottom:.75em}@media(max-width:600px){#vsl h1{font-size:33px}}
+#vsl .baja{margin:6px auto 0;max-width:34em}
+.marco{position:relative;max-width:min(1000px,calc((100svh - 150px)*16/9));margin:clamp(28px,3vw,40px) auto 0;aspect-ratio:16/9;border-radius:22px;overflow:hidden;background:#14030A;border:1px solid rgba(242,196,107,.55);box-shadow:0 40px 80px -30px rgba(0,0,0,.7)}
+.marco iframe,.marco video,.marco>div{position:absolute;inset:0;width:100%;height:100%;border:0}
+.aviso{margin:22px auto 0;font-size:16px;opacity:.9;min-height:1.6em}
+.aviso b{color:var(--key);font-weight:600}
+#abrir{margin-top:26px;display:none}
+body.vsl-on.abierta #abrir{display:inline-flex}
+body.cerrada main>section:not(#vsl){display:none}
+body:not(.vsl-on) #vsl{display:none}
+@keyframes entra{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+body.recien main>section:not(#vsl){animation:entra .9s var(--out) both}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}body.recien main>section{animation:none}}
 </style></head>
 <body>
 <main>
+
+<section id="vsl" class="zona os" aria-label="Video">
+  <a class="logo" href="https://gloriacardenas.net">Gloria Cárdenas</a>
+  <svg class="hilo" style="top:auto;bottom:0" viewBox="0 0 1440 600" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 420C180 300 260 520 420 430S640 160 820 260 1060 520 1220 360 1400 120 1470 180"/></svg>
+  <div class="in">
+    <p class="rot">Código Dorado</p>
+    <h1>Antes de nada, <em>dale al play</em></h1>
+    <p class="baja">En este video te cuento qué es Código Dorado, para quién es y cómo te acompaño.</p>
+    <div class="marco" id="marco"></div>
+    <p class="aviso" id="aviso" aria-live="polite"></p>
+    <a class="btn" id="abrir" href="#portada">Ver toda la información</a>
+  </div>
+</section>
 
 <section id="portada" class="zona os">
   <a class="logo" href="https://gloriacardenas.net">Gloria Cárdenas</a>
@@ -224,4 +251,52 @@ footer{display:flex;flex-wrap:wrap;gap:6px 28px;justify-content:space-between;ma
 </section>
 
 </main>
+<script>
+/* ===== VIDEO DE VENTAS: solo cambia estas dos líneas =====
+   video:  enlace de YouTube, de Vimeo o de un archivo .mp4. Vacío = la página se ve completa, sin video.
+   minuto: minuto del video en el que se abre el resto de la página. 0 = se ve todo desde el principio. */
+const VSL = {
+  video: "",
+  minuto: 7
+};
+/* ========================================================= */
+(function(){
+  const b=document.body, url=(VSL.video||"").trim(), q=new URLSearchParams(location.search);
+  if(!url) return;
+  b.classList.add('vsl-on');
+  const meta=Math.max(0,Number(VSL.minuto)||0)*60, clave='cd-abierta-'+url+'-'+VSL.minuto;
+  const aviso=document.getElementById('aviso'), marco=document.getElementById('marco');
+  let visto=0, abierta=false;
+  function abrir(anim){
+    if(abierta) return; abierta=true;
+    b.classList.remove('cerrada'); b.classList.add('abierta'); if(anim) b.classList.add('recien');
+    aviso.innerHTML=anim?'<b>Listo.</b> Ya puedes ver toda la información debajo del video.':'';
+    try{localStorage.setItem(clave,'1')}catch(e){}
+  }
+  const ya=meta===0||q.has('ver')||(function(){try{return localStorage.getItem(clave)==='1'}catch(e){return false}})();
+  if(ya) abrir(false); else { b.classList.add('cerrada'); pinta(); }
+  function pinta(){
+    if(abierta) return;
+    const r=Math.max(0,Math.ceil(meta-visto)), m=Math.floor(r/60), s=String(r%60).padStart(2,'0');
+    aviso.innerHTML=visto<1?'La información completa aparece cuando llevas <b>'+VSL.minuto+' minutos</b> de video.':'La información completa aparece en <b>'+m+':'+s+'</b>.';
+  }
+  function suma(seg){ if(abierta) return; visto+=seg; pinta(); if(visto>=meta) abrir(true); }
+  let t=null; function reloj(on){ clearInterval(t); if(on) t=setInterval(()=>suma(1),1000); }
+  let m;
+  if((m=url.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/))){
+    marco.innerHTML='<div id="yt"></div>';
+    window.onYouTubeIframeAPIReady=function(){ new YT.Player('yt',{videoId:m[1],playerVars:{rel:0,modestbranding:1,playsinline:1},events:{onStateChange:e=>reloj(e.data===1)}}); };
+    const s=document.createElement('script'); s.src='https://www.youtube.com/iframe_api'; document.head.appendChild(s);
+  } else if((m=url.match(/vimeo\.com\/(?:video\/)?(\d+)(?:\/(\w+))?/))){
+    const h=(url.match(/[?&]h=(\w+)/)||[])[1]||m[2]||'';
+    marco.innerHTML='<iframe src="https://player.vimeo.com/video/'+m[1]+'?'+(h?'h='+h+'&':'')+'title=0&byline=0&portrait=0&playsinline=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="Video de Código Dorado"></iframe>';
+    const s=document.createElement('script'); s.src='https://player.vimeo.com/api/player.js';
+    s.onload=()=>{ const p=new Vimeo.Player(marco.querySelector('iframe')); p.on('play',()=>reloj(true)); p.on('pause',()=>reloj(false)); p.on('ended',()=>reloj(false)); };
+    document.head.appendChild(s);
+  } else {
+    marco.innerHTML='<video controls playsinline preload="metadata" src="'+url.replace(/"/g,'')+'"></video>';
+    const v=marco.querySelector('video'); v.addEventListener('play',()=>reloj(true)); v.addEventListener('pause',()=>reloj(false)); v.addEventListener('ended',()=>reloj(false));
+  }
+})();
+</script>
 </body></html>
